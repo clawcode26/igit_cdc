@@ -7,7 +7,6 @@ import { ThemeProvider } from '@/context/ThemeContext'
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500'],
   variable: '--font-geist-sans',
 })
 
