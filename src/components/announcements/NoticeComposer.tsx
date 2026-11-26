@@ -74,6 +74,8 @@ export function NoticeComposer({ accentColor, onCancel }: { accentColor: string,
 
   // Channels
   const [sendEmail, setSendEmail] = useState(false)
+  const [emailSubject, setEmailSubject] = useState('')
+  const [emailBody, setEmailBody] = useState('')
   const [sendSms, setSendSms] = useState(false)
   const [sendWhatsapp, setSendWhatsapp] = useState(false)
 
@@ -184,10 +186,89 @@ export function NoticeComposer({ accentColor, onCancel }: { accentColor: string,
       await addDoc(collection(db, 'notice_targets'), targetData)
 
       // 4. Handle Broadcasting
+
+      // 4A. Email Broadcast via Resend with Auto-Attached PDF
+      if (sendEmail) {
+        try {
+          setPublishStep('Resolving student email recipients...')
+          setPublishProgress(75)
+          setEtaSeconds(4)
+
+          let emails: string[] = []
+          const usersRef = collection(db, 'profiles')
+
+          if (targetType === 'ALL') {
+            const allUsers = await getDocs(query(usersRef, where('role', '==', 'student')))
+            emails = allUsers.docs.map(d => d.data().email).filter(Boolean)
+          } else if (targetType === 'BATCH' && selectedBatches.length > 0) {
+            const queryYears = selectedBatches.map(y => String(y))
+            const queryYearsNumbers = selectedBatches.map(y => Number(y))
+            const allQueryYears = [...queryYears, ...queryYearsNumbers]
+            let batchUsersDocs: any[] = []
+            for (let i = 0; i < allQueryYears.length; i += 10) {
+              const chunk = allQueryYears.slice(i, i + 10)
+              const snap = await getDocs(query(usersRef, where('role', '==', 'student'), where('graduation_year', 'in', chunk)))
+              batchUsersDocs.push(...snap.docs)
+            }
+            emails = batchUsersDocs.map(d => d.data().email).filter(Boolean)
+          } else if (targetType === 'CUSTOM' && selectedCustomUsers.length > 0) {
+            emails = allStudents
+              .filter(s => selectedCustomUsers.includes(s.id))
+              .map(s => s.email)
+              .filter(Boolean)
+          }
+
+          const uniqueEmails = Array.from(new Set(emails)).filter(em => typeof em === 'string' && em.includes('@'))
+
+          if (uniqueEmails.length === 0) {
+            toast.error('No valid student emails found for the selected target audience.')
+          } else {
+            setPublishStep(`Sending PDF notice to ${uniqueEmails.length} students via Resend...`)
+            setPublishProgress(82)
+            setEtaSeconds(3)
+
+            // Convert in-memory PDF blob to base64
+            const arrayBuffer = await pdfBlob.arrayBuffer()
+            const pdfBase64 = Buffer.from(arrayBuffer).toString('base64')
+
+            const emailRes = await fetch('/api/broadcast/email', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                emails: uniqueEmails,
+                subject: emailSubject || subject,
+                body: emailBody || body,
+                refNo,
+                dateIssued,
+                forTo,
+                undersigned,
+                designation,
+                department,
+                hasLink,
+                linkUrl: hasLink ? linkUrl : null,
+                pdfBase64,
+                pdfUrl: mediaUrl,
+              }),
+            })
+
+            const emailData = await emailRes.json()
+            if (!emailRes.ok) {
+              toast.error(`Email Error: ${emailData.error || 'Failed to send'}`)
+            } else {
+              toast.success(`Emailed PDF notice to ${emailData.deliveredCount || uniqueEmails.length} students via Resend!`)
+            }
+          }
+        } catch (emailErr: any) {
+          console.error('Email broadcast error:', emailErr)
+          toast.error(`Email broadcast error: ${emailErr.message}`)
+        }
+      }
+
+      // 4B. WhatsApp Broadcast
       if (sendWhatsapp) {
         try {
-          setPublishStep('Resolving target audiences...')
-          setPublishProgress(80)
+          setPublishStep('Resolving WhatsApp target audiences...')
+          setPublishProgress(88)
           setEtaSeconds(2)
 
           // Resolve phone numbers and group IDs
@@ -230,7 +311,7 @@ export function NoticeComposer({ accentColor, onCancel }: { accentColor: string,
           }
 
           setPublishStep('Queueing WhatsApp broadcast...')
-          setPublishProgress(90)
+          setPublishProgress(95)
           setEtaSeconds(1)
 
           // Deduplicate phones and groups to prevent double-sending
@@ -267,7 +348,7 @@ export function NoticeComposer({ accentColor, onCancel }: { accentColor: string,
         }
       }
 
-      if (!sendWhatsapp) {
+      if (!sendWhatsapp && !sendEmail) {
         setPublishProgress(100)
         setPublishStep('Complete!')
         setEtaSeconds(0)
@@ -381,9 +462,13 @@ export function NoticeComposer({ accentColor, onCancel }: { accentColor: string,
         {/* MIDDLE: Composer Panel */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
-            <button className={`btn btn-sm ${activeTab === 'DETAILS' ? 'btn-filled' : 'btn-ghost'}`} style={activeTab === 'DETAILS' ? { background: accentColor, borderColor: accentColor } : {}} onClick={() => setActiveTab('DETAILS')}>Content</button>
-            <button className={`btn btn-sm ${activeTab === 'EMAIL' ? 'btn-filled' : 'btn-ghost'}`} style={activeTab === 'EMAIL' ? { background: accentColor, borderColor: accentColor } : {}} onClick={() => setActiveTab('EMAIL')}>Email</button>
-            <button className={`btn btn-sm ${activeTab === 'MESSAGE' ? 'btn-filled' : 'btn-ghost'}`} style={activeTab === 'MESSAGE' ? { background: accentColor, borderColor: accentColor } : {}} onClick={() => setActiveTab('MESSAGE')}>SMS/WA</button>
+            <button type="button" className={`btn btn-sm ${activeTab === 'DETAILS' ? 'btn-filled' : 'btn-ghost'}`} style={activeTab === 'DETAILS' ? { background: accentColor, borderColor: accentColor } : {}} onClick={() => setActiveTab('DETAILS')}>Notice Content</button>
+            <button type="button" className={`btn btn-sm ${activeTab === 'EMAIL' ? 'btn-filled' : 'btn-ghost'}`} style={activeTab === 'EMAIL' ? { background: accentColor, borderColor: accentColor } : {}} onClick={() => setActiveTab('EMAIL')}>
+              Email {sendEmail && <span style={{ fontSize: '10px', background: '#10B981', color: '#FFFFFF', padding: '1px 6px', borderRadius: '4px', marginLeft: '6px', fontWeight: 700 }}>PDF ACTIVE</span>}
+            </button>
+            <button type="button" className={`btn btn-sm ${activeTab === 'MESSAGE' ? 'btn-filled' : 'btn-ghost'}`} style={activeTab === 'MESSAGE' ? { background: accentColor, borderColor: accentColor } : {}} onClick={() => setActiveTab('MESSAGE')}>
+              WhatsApp {sendWhatsapp && <span style={{ fontSize: '10px', background: '#10B981', color: '#FFFFFF', padding: '1px 6px', borderRadius: '4px', marginLeft: '6px', fontWeight: 700 }}>ACTIVE</span>}
+            </button>
           </div>
 
           <form onSubmit={handlePublish} style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
@@ -444,19 +529,48 @@ export function NoticeComposer({ accentColor, onCancel }: { accentColor: string,
 
             {activeTab === 'EMAIL' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, padding: '16px', background: 'var(--bg-secondary)', borderRadius: '8px' }}>
-                  <input type="checkbox" checked={sendEmail} onChange={e => setSendEmail(e.target.checked)} />
-                  Enable Email Broadcast
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', fontWeight: 600, padding: '16px', background: 'var(--bg-secondary)', borderRadius: '8px', cursor: 'pointer', border: sendEmail ? '1px solid #10B981' : '1px solid var(--border-color)' }}>
+                  <input type="checkbox" style={{ marginTop: '3px' }} checked={sendEmail} onChange={e => setSendEmail(e.target.checked)} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: '14px', color: 'var(--text-primary)' }}>Enable Email Broadcast</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, background: '#4F46E5', color: '#FFFFFF', padding: '2px 8px', borderRadius: '4px' }}>Powered by Resend</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 400, marginTop: '4px', lineHeight: 1.5 }}>
+                      Automates emailing the generated official PDF notice directly to each student in the selected target audience.
+                    </div>
+                  </div>
                 </label>
+
                 {sendEmail && (
-                  <div style={{ opacity: 0.8, pointerEvents: 'none' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div style={{ padding: '14px 16px', background: 'rgba(79, 70, 229, 0.08)', border: '1px solid rgba(79, 70, 229, 0.2)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5 }}>
+                      <div style={{ fontWeight: 600, color: '#4F46E5', marginBottom: '4px' }}>Automatic PDF Attachment:</div>
+                      Each student receives a personalized email with <code style={{ background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: '4px' }}>Notice_{refNo ? refNo.replace(/\//g, '_') : 'CDC'}.pdf</code> attached, complete with institutional letterhead and signatures.
+                    </div>
+
                     <div className="form-group">
                       <label className="form-label">Email Subject</label>
-                      <input className="form-input" value={subject} readOnly />
+                      <input 
+                        className="form-input" 
+                        placeholder={subject || 'Subject'} 
+                        value={emailSubject || subject} 
+                        onChange={e => setEmailSubject(e.target.value)} 
+                      />
                     </div>
+
                     <div className="form-group">
-                      <label className="form-label">Email Body (Uses Notice Body)</label>
-                      <textarea className="form-input" rows={6} value={body} readOnly />
+                      <label className="form-label">Email Message Body</label>
+                      <textarea 
+                        className="form-input" 
+                        rows={6} 
+                        placeholder={body || 'Notice content will appear here...'} 
+                        value={emailBody || body} 
+                        onChange={e => setEmailBody(e.target.value)} 
+                      />
+                      <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginTop: '4px' }}>
+                        Defaults to the notice text. You can add extra introductory guidance for students here.
+                      </span>
                     </div>
                   </div>
                 )}
@@ -482,11 +596,31 @@ export function NoticeComposer({ accentColor, onCancel }: { accentColor: string,
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '12px', marginTop: 'auto', paddingTop: '16px' }}>
-              <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
-              <button type="submit" className="btn btn-filled" disabled={creating} style={{ background: accentColor, borderColor: accentColor }}>
-                {creating ? 'Publishing...' : 'Publish & Broadcast'}
-              </button>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {sendEmail && (
+                  <span style={{ fontSize: '11px', fontWeight: 600, background: 'rgba(79, 70, 229, 0.1)', color: '#4F46E5', padding: '3px 8px', borderRadius: '6px', border: '1px solid rgba(79,70,229,0.2)' }}>
+                    Email: Resend PDF
+                  </span>
+                )}
+                {sendWhatsapp && (
+                  <span style={{ fontSize: '11px', fontWeight: 600, background: 'rgba(16, 185, 129, 0.1)', color: '#10B981', padding: '3px 8px', borderRadius: '6px', border: '1px solid rgba(16,185,129,0.2)' }}>
+                    WhatsApp: Queue
+                  </span>
+                )}
+                {!sendEmail && !sendWhatsapp && (
+                  <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>
+                    Internal notice only (no external broadcast)
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+                <button type="submit" className="btn btn-filled" disabled={creating} style={{ background: accentColor, borderColor: accentColor }}>
+                  {creating ? 'Publishing...' : 'Publish & Broadcast'}
+                </button>
+              </div>
             </div>
           </form>
         </div>
