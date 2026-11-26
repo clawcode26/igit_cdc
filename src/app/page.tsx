@@ -263,15 +263,11 @@ export default function LandingPage() {
   const [faculties, setFaculties] = useState<Profile[]>([])
   const [notices, setNotices] = useState<any[]>([])
   const [calendarEvents, setCalendarEvents] = useState<any[]>([])
-  const [hod, setHod] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
 
   const [settings, setSettings] = useState({
     title: 'Career Development Centre, IGIT Sarang',
     subtitle: 'Connecting academic excellence with global industry leadership.',
-    hod_quote: 'Our mission is to nurture technical excellence, critical inquiry, and ethical leadership in every student.',
-    hod_name: 'Dr. G. K. Pothal',
-    hod_photo_url: '',
     show_faculties: true,
     show_gallery: true,
     logos: [],
@@ -299,12 +295,10 @@ export default function LandingPage() {
   useEffect(() => {
     async function fetchStatics() {
       try {
-        const [hodSnap, facSnap, settingsSnap] = await Promise.all([
-          getDocs(query(collection(db, 'profiles'), where('role', '==', 'hod'), limit(1))),
+        const [facSnap, settingsSnap] = await Promise.all([
           getDocs(query(collection(db, 'profiles'), where('role', '==', 'faculty'), limit(8))),
           getDoc(doc(db, 'settings', 'landing')),
         ])
-        if (!hodSnap.empty) setHod(hodSnap.docs[0].data() as Profile)
         setFaculties(facSnap.docs.map((d) => ({ id: d.id, ...d.data() } as Profile)))
         if (settingsSnap.exists()) setSettings((prev) => ({ ...prev, ...settingsSnap.data() }))
       } catch (err) {
@@ -429,19 +423,10 @@ export default function LandingPage() {
           </h2>
         </FadeUp>
 
-        {/* 2-Column Structured Overview */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: isMobile ? '1fr' : '1.35fr 1fr',
-            gap: isMobile ? '32px' : '48px',
-            alignItems: 'start',
-            marginTop: '32px',
-          }}
-        >
-          {/* Left Column: Institute Profile & Pillars */}
-          <FadeUp delay={0.1}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        {/* Institutional Overview & Strategic Pillars */}
+        <FadeUp delay={0.1}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', marginTop: '32px' }}>
+            <div style={{ maxWidth: '760px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <p style={{ fontSize: '15px', lineHeight: 1.7, color: T.muted }}>
                 Established in 1982 by the Government of Odisha, Indira Gandhi Institute of Technology (IGIT), Sarang is an autonomous institution delivering premier engineering education. Across a 179-acre campus, IGIT hosts NBA-accredited programs spanning nine undergraduate, nine postgraduate, and doctoral disciplines.
               </p>
@@ -449,183 +434,81 @@ export default function LandingPage() {
               <p style={{ fontSize: '15px', lineHeight: 1.7, color: T.muted }}>
                 The Career Development Centre (CDC) serves as the bridge between academic preparation and enterprise demands, organizing campus drives, industry workshops, and student mentorship initiatives.
               </p>
-
-              {/* Three Strategic Pillars */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)',
-                  gap: '16px',
-                  marginTop: '8px',
-                }}
-              >
-                {[
-                  {
-                    icon: <Building2 size={20} style={{ color: T.accent }} />,
-                    title: 'Industry ties',
-                    desc: 'Direct hiring partnerships with leading technology and core engineering enterprises.',
-                  },
-                  {
-                    icon: <GraduationCap size={20} style={{ color: T.accent }} />,
-                    title: 'Skill coaching',
-                    desc: 'Aptitude training, technical interview simulations, and resume evaluation.',
-                  },
-                  {
-                    icon: <Users size={20} style={{ color: T.accent }} />,
-                    title: 'Alumni mentorship',
-                    desc: 'Active network of graduates guiding students through career roadmaps.',
-                  },
-                ].map((pillar) => (
-                  <div
-                    key={pillar.title}
-                    style={{
-                      background: T.surface,
-                      border: `1px solid ${T.border}`,
-                      borderRadius: '12px',
-                      padding: '24px',
-                    }}
-                  >
-                    <div style={{ marginBottom: '12px' }}>{pillar.icon}</div>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: T.text, marginBottom: '6px' }}>
-                      {pillar.title}
-                    </div>
-                    <div style={{ fontSize: '12px', color: T.muted, lineHeight: 1.6 }}>
-                      {pillar.desc}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Key Indicators */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, 1fr)',
-                  gap: '12px',
-                  paddingTop: '16px',
-                  borderTop: `1px solid ${T.border}`,
-                }}
-              >
-                {[
-                  { value: '179', label: 'Acres campus' },
-                  { value: 'NBA', label: 'Accredited' },
-                  { value: '18+', label: 'Departments' },
-                  { value: '40+', label: 'Recruiters' },
-                ].map((stat) => (
-                  <div key={stat.label}>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: T.text, letterSpacing: '-0.02em' }}>
-                      {stat.value}
-                    </div>
-                    <div style={{ fontSize: '11px', color: T.muted, marginTop: '2px' }}>
-                      {stat.label}
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
-          </FadeUp>
 
-          {/* Right Column: Leadership Spotlight Card */}
-          <FadeUp delay={0.15}>
+            {/* Three Strategic Pillars */}
             <div
               style={{
-                background: T.surface,
-                border: `1px solid ${T.border}`,
-                borderRadius: '12px',
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '20px',
+                display: 'grid',
+                gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)',
+                gap: '16px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                    color: T.accent,
-                  }}
-                >
-                  Placement Directorate
-                </span>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    color: T.muted,
-                    padding: '2px 8px',
-                    background: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
-                    borderRadius: '4px',
-                  }}
-                >
-                  IGIT Sarang
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+              {[
+                {
+                  icon: <Building2 size={20} style={{ color: T.accent }} />,
+                  title: 'Industry ties',
+                  desc: 'Direct hiring partnerships with leading technology and core engineering enterprises.',
+                },
+                {
+                  icon: <GraduationCap size={20} style={{ color: T.accent }} />,
+                  title: 'Skill coaching',
+                  desc: 'Aptitude training, technical interview simulations, and resume evaluation.',
+                },
+                {
+                  icon: <Users size={20} style={{ color: T.accent }} />,
+                  title: 'Alumni mentorship',
+                  desc: 'Active network of graduates guiding students through career roadmaps.',
+                },
+              ].map((pillar) => (
                 <div
+                  key={pillar.title}
                   style={{
-                    width: '80px',
-                    height: '80px',
-                    borderRadius: '50%',
+                    background: T.surface,
                     border: `1px solid ${T.border}`,
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                    background: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
+                    borderRadius: '12px',
+                    padding: '24px',
                   }}
                 >
-                  <img
-                    src={
-                      settings.hod_photo_url ||
-                      hod?.photo_url ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(settings.hod_name || 'HOD')}&background=4F46E5&color=FFFFFF&size=256`
-                    }
-                    alt={settings.hod_name || 'Head of Department'}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    onError={(e: any) => {
-                      e.target.src =
-                        'https://ui-avatars.com/api/?name=HOD&background=4F46E5&color=FFFFFF&size=256'
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <div style={{ fontSize: '17px', fontWeight: 700, color: T.text, lineHeight: 1.2 }}>
-                    {settings.hod_name || 'Dr. G. K. Pothal'}
+                  <div style={{ marginBottom: '12px' }}>{pillar.icon}</div>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: T.text, marginBottom: '8px' }}>
+                    {pillar.title}
                   </div>
-                  <div style={{ fontSize: '13px', color: T.accent, fontWeight: 500, marginTop: '4px' }}>
-                    Head of Department
-                  </div>
-                  <div style={{ fontSize: '12px', color: T.muted, marginTop: '2px' }}>
-                    Training & Placement Officer
+                  <div style={{ fontSize: '13px', color: T.muted, lineHeight: 1.6 }}>
+                    {pillar.desc}
                   </div>
                 </div>
-              </div>
-
-              {/* Quote */}
-              <div
-                style={{
-                  padding: '16px',
-                  background: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
-                  border: `1px solid ${T.border}`,
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  lineHeight: 1.6,
-                  color: T.muted,
-                  fontStyle: 'italic',
-                }}
-              >
-                &ldquo;{settings.hod_quote || 'Our mission is to nurture technical excellence, critical inquiry, and ethical leadership in every student.'}&rdquo;
-              </div>
-
-              <div style={{ fontSize: '12px', color: T.muted, display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <Building2 size={14} style={{ color: T.accent }} />
-                <span>Admin Block, IGIT Sarang Campus</span>
-              </div>
+              ))}
             </div>
-          </FadeUp>
-        </div>
+
+            {/* Key Indicators */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)',
+                gap: '16px',
+                paddingTop: '24px',
+                borderTop: `1px solid ${T.border}`,
+              }}
+            >
+              {[
+                { value: '179', label: 'Acres campus' },
+                { value: 'NBA', label: 'Accredited' },
+                { value: '18+', label: 'Departments' },
+                { value: '40+', label: 'Recruiters' },
+              ].map((stat) => (
+                <div key={stat.label}>
+                  <div style={{ fontSize: '24px', fontWeight: 700, color: T.text, letterSpacing: '-0.02em' }}>
+                    {stat.value}
+                  </div>
+                  <div style={{ fontSize: '12px', color: T.muted, marginTop: '4px' }}>
+                    {stat.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </FadeUp>
       </section>
 
       {/* ──────────────── FACULTY SECTION ──────────────── */}
